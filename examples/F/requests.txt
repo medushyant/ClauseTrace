@@ -1,0 +1,2 @@
+Delete the entire renewal clause.
+Set invoice payment to 30 calendar days after receipt.

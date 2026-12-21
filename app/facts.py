@@ -162,13 +162,27 @@ def parse_fact(topic, raw, heading=""):
         if not fact.trigger and has(r"after|from|expir|terminat"):
             return None
     if topic == "renewal":
-        fact.opt_out = has(r"opt[s ]*[- ]?out|non[- ]?renewal|unless .*notice")
+        if has(r"\b(insurance|warranty|certificate|domain name|licence key|license key)\b"):
+            return None
+        if has(r"\b(if|subject to|provided that|conditional on|unless agreed)\b"):
+            return None
+        fact.opt_out = has(r"\b(?:opts?[- ]?out|non[- ]?renewal|unless .*notice)\b") and not has(
+            r"\b(?:no|without|cannot|may not) (?:an? )?(?:right to )?opt[- ]?out\b"
+        )
         if fact.opt_out and not has("except|subject to|only if|unless .* and "):
             fact.exception = None
         disabled = has(
             r"\b(?:not|never|no|without|disable\w*|cannot|won't)\b.*?(?:automatic|renew)|automatic renewal (?:is )?(?:disabled|prohibited)"
+        ) or has(
+            r"automatic renewal (?:is |shall be |will be )?(?:not (?:allowed|permitted)|forbidden|barred)"
         )
-        written = has("written|in writing") and has("agree|consent|approv|mutual")
+        if has("automatic") and has(r"\b(?:not|never|prohibited|forbidden)\b") and not disabled:
+            return None
+        # "The agreement ... unless written notice" is not mutual written consent.
+        written = has(
+            r"\bwritten (?:mutual )?(?:agreement|consent|approval)\b"
+            r"|\b(?:agree|agreed|consent|approve|agreement|approval) in writing\b"
+        )
         if has("automatic|rolls? over") and not disabled:
             fact.rule = "automatic"
         elif written:
@@ -182,6 +196,8 @@ def parse_fact(topic, raw, heading=""):
         if fact.rule == "written agreement" and party == "either party":
             fact.party = None
     if topic == "assignment":
+        if has("with or without|whether or not|regardless of|irrespective of"):
+            return None
         if has(r"(?:shall|must) (?:assign|transfer)|not .*even with|no right to assign"):
             return None
         neg = has(r"\b(?:not|neither|never|cannot|no|prohibited)\b")
@@ -215,6 +231,37 @@ def parse_fact(topic, raw, heading=""):
             else "general"
         )
     return fact
+
+
+def possible_continuation(text):
+    """Lower-specificity wording is a reason to inspect, never proof of renewal."""
+    text = normalize(text)
+    if re.search(
+        r"\b(?:warranty|insurance|support|records|audit|backups?|coverage|retention|maintenance|confidential\w*)\b",
+        text,
+    ):
+        return False
+    # An objection or silence can be the only indication of an opt-out. Also
+    # require an additional period so ordinary notice deadlines do not match.
+    if (
+        re.search(
+            r"\b(?:unless|silence|absent|without notice|opt[- ]?out|fail\w* to object)\b", text
+        )
+        and re.search(r"\b(?:another|further|additional|successive|fresh|subsequent)\b", text)
+        and re.search(r"\b(?:months?|years?|annual\w*|terms?)\b", text)
+    ):
+        return True
+    subject = (
+        r"\b(?:agreement|contract|subscription|term|service|parties|anniversary|annual cycle)\b"
+    )
+    action = r"\b(?:continues?|remains? (?:in force|bound)|bound for|stays? in force|repeats?|runs?|carries on|prolonged|begins?|starts?|enter|fresh year|new term|new annual cycle)\b"
+    period = r"\b(?:successive|anniversar\w+|annual(?:ly)?|year\w*|months?|periods?|additional|further|another|cycle)\b"
+    return all(re.search(pattern, text) for pattern in (subject, action, period)) and bool(
+        re.search(
+            r"\b(?:another|successive|additional|further|each|every|unless|until|automatically|by default|repeats?|prolonged|anniversary|new annual cycle)\b",
+            text,
+        )
+    )
 
 
 def describe(f):

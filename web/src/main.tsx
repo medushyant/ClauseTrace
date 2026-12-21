@@ -33,7 +33,17 @@ import {
 } from "./api";
 import { Illustration } from "./Illustration";
 import { Results } from "./Results";
+import { RequestBuilder } from "./Assistant";
 import "./style.css";
+
+const exampleDetails: Record<string, string> = {
+  Willow: "A five-day payment gap",
+  Cedar: "A renewal in different words",
+  Orchid: "Conflicting notice periods",
+  Aster: "Business vs. calendar days",
+  Juniper: "A deleted clause",
+  Cobalt: "Renewal by written agreement",
+};
 
 function Upload({
   file,
@@ -119,7 +129,9 @@ function App() {
   const [health, ready] = useState<Health>();
   const [files, setFiles] = useState<Drafts>([null, null]);
   const [lines, edit] = useState("");
-  const [assisted, assist] = useState(false);
+  const [mode, setMode] = useState("local");
+  const external = mode === "gemini" || mode === "assisted";
+  const [builder, openBuilder] = useState(false);
   const [consent, allow] = useState(false);
   const [report, show] = useState<Report>();
   const [recent, list] = useState<Recent[]>([]);
@@ -156,9 +168,13 @@ function App() {
     }
   }
   useEffect(() => {
-    Promise.all([api<Health>("health"), api<Example[]>("examples")])
+    Promise.all([
+      api<Health>("health"),
+      api<Example[]>("examples?extended=true"),
+    ])
       .then(([h, s]) => {
         ready(h);
+        if (h.semantic) setMode("semantic");
         setSamples(s);
       })
       .catch(() =>
@@ -166,6 +182,9 @@ function App() {
       );
     function change() {
       navigate(location.hash.slice(1));
+      allow(false);
+      openBuilder(false);
+      confirm("");
       warn("");
       toggle(false);
       window.scrollTo(0, 0);
@@ -230,6 +249,7 @@ function App() {
         }),
       );
       setFiles([pair[0], pair[1]]);
+      track("");
       edit(sample.requests_text.trim());
       allow(false);
     });
@@ -249,8 +269,8 @@ function App() {
         form.append(i ? "revised" : "original", file);
       });
       form.append("requests_text", lines);
-      form.append("mode", assisted ? "assisted" : "local");
-      form.append("allow_external", String(consent && assisted));
+      form.append("mode", mode);
+      form.append("allow_external", String(consent && external));
       const r = await api<Report>("comparisons", {
         method: "POST",
         body: form,
@@ -280,10 +300,11 @@ function App() {
     edit("");
     track("");
     allow(false);
-    assist(false);
+    setMode(health?.semantic ? "semantic" : "local");
     go("new");
   }
   const willow = samples.find((s) => s.id === "D");
+  const editCount = lines.split(/\r?\n/).filter((line) => line.trim()).length;
   const notice = error && (
     <p className="alert" role="alert">
       <CircleAlert />
@@ -308,11 +329,14 @@ function App() {
           </a>
           <button
             className={start ? "current" : ""}
+            aria-label="New comparison"
             onClick={reset}
             disabled={!!busy}
           >
             <Plus />
-            New comparison
+            <span>
+              New<span className="nav-detail"> comparison</span>
+            </span>
           </button>
           <button
             className={history ? "current" : ""}
@@ -360,24 +384,38 @@ function App() {
                     <button
                       type="button"
                       aria-label="More examples"
+                      title="Browse all six examples, including Cedar"
+                      aria-controls={menu ? "examples" : undefined}
                       aria-expanded={menu}
                       onClick={() => toggle(!menu)}
                     >
                       <ChevronDown size={17} />
                     </button>
                     {menu && (
-                      <div className="examples">
+                      <div className="examples" id="examples">
                         <small>Fictional examples</small>
-                        {samples.map((s) => (
-                          <button
-                            type="button"
-                            onClick={() => load(s)}
-                            key={s.id}
-                          >
-                            {s.name}
-                            <ArrowRight size={16} />
-                          </button>
-                        ))}
+                        {samples
+                          .slice()
+                          .sort((a, b) => {
+                            const order = Object.keys(exampleDetails);
+                            return (
+                              order.indexOf(a.name) - order.indexOf(b.name)
+                            );
+                          })
+                          .map((s) => (
+                            <button
+                              type="button"
+                              aria-label={s.name}
+                              onClick={() => load(s)}
+                              key={s.id}
+                            >
+                              <span>
+                                <strong>{s.name}</strong>
+                                <span>{exampleDetails[s.name]}</span>
+                              </span>
+                              <ArrowRight size={16} />
+                            </button>
+                          ))}
                       </div>
                     )}
                   </div>
@@ -389,6 +427,7 @@ function App() {
                     set={(f) => {
                       warn("");
                       track("");
+                      allow(false);
                       setFiles([f, files[1]]);
                     }}
                   />
@@ -399,6 +438,7 @@ function App() {
                     className="swap icon"
                     onClick={() => {
                       track("");
+                      allow(false);
                       setFiles([files[1], files[0]]);
                     }}
                   >
@@ -410,6 +450,7 @@ function App() {
                     set={(f) => {
                       warn("");
                       track("");
+                      allow(false);
                       setFiles([files[0], f]);
                     }}
                   />
@@ -422,10 +463,20 @@ function App() {
                   <h2>
                     <label htmlFor="requests">Requested edits</label>
                   </h2>
-                  <small>
-                    <CornerDownRight size={15} />
-                    One edit per line
-                  </small>
+                  {health?.gemini ? (
+                    <button
+                      type="button"
+                      className="ai-link"
+                      onClick={() => openBuilder(true)}
+                    >
+                      <Sparkles size={16} /> Draft with Gemini
+                    </button>
+                  ) : (
+                    <small>
+                      <CornerDownRight size={15} />
+                      One edit per line
+                    </small>
+                  )}
                 </div>
                 <textarea
                   id="requests"
@@ -433,6 +484,7 @@ function App() {
                   value={lines}
                   onChange={(e) => {
                     warn("");
+                    allow(false);
                     edit(e.target.value);
                   }}
                   placeholder={
@@ -441,9 +493,10 @@ function App() {
                   maxLength={8000}
                 />
                 <small>
-                  {lines.trim()
-                    ? lines.split("\n").filter((x) => x.trim()).length +
-                      " requested edits"
+                  {editCount
+                    ? editCount +
+                      (editCount === 1 ? " edit" : " edits") +
+                      " · One per line"
                     : "Leave blank to compare drafts without a checklist."}
                 </small>
                 {notice}
@@ -456,35 +509,67 @@ function App() {
                     >
                       <button
                         type="button"
-                        aria-pressed={!assisted}
+                        aria-pressed={mode === "local"}
                         onClick={() => {
-                          assist(false);
+                          setMode("local");
                           allow(false);
                         }}
                       >
                         <Laptop />
                         Local
                       </button>
+                      {health?.semantic && (
+                        <button
+                          type="button"
+                          aria-pressed={mode === "semantic"}
+                          onClick={() => {
+                            setMode("semantic");
+                            allow(false);
+                          }}
+                        >
+                          <Search />
+                          MiniLM
+                        </button>
+                      )}
                       <button
                         type="button"
-                        aria-pressed={assisted}
-                        title={
-                          health?.assisted
-                            ? "Check deadlines with OpenAI"
-                            : "Requires server configuration"
-                        }
-                        disabled={!health?.assisted}
-                        onClick={() => assist(true)}
+                        aria-pressed={mode === "gemini"}
+                        disabled={!health?.gemini}
+                        onClick={() => {
+                          setMode("gemini");
+                          allow(false);
+                        }}
                       >
                         <Sparkles />
-                        Assisted{!health?.assisted && <LockKeyhole size={13} />}
+                        Gemini{!health?.gemini && <LockKeyhole size={13} />}
                       </button>
+                      {health?.assisted && (
+                        <button
+                          type="button"
+                          aria-pressed={mode === "assisted"}
+                          title={
+                            health?.assisted
+                              ? "Check deadlines with OpenAI"
+                              : "Requires server configuration"
+                          }
+                          disabled={!health?.assisted}
+                          onClick={() => {
+                            setMode("assisted");
+                            allow(false);
+                          }}
+                        >
+                          <Sparkles />
+                          OpenAI
+                        </button>
+                      )}
                     </div>
-                    {!assisted ? (
+                    {!external ? (
                       <small>
-                        {health?.assisted
-                          ? "Local analysis stays on this device."
-                          : "Assisted mode requires server setup."}
+                        {mode === "semantic"
+                          ? "On-device semantic search for reworded renewals."
+                          : health?.gemini
+                            ? "Local rules only. Choose Gemini for AI review and a summary."
+                            : "Local analysis stays on this device. Gemini needs server setup."}
                       </small>
                     ) : (
                       <label className="consent">
@@ -493,13 +578,15 @@ function App() {
                           type="checkbox"
                           onChange={(e) => allow(e.target.checked)}
                         />{" "}
-                        Send deadline excerpts and IDs to OpenAI for this run.
+                        {mode === "gemini"
+                          ? "Send selected passages and comparison facts to Google Gemini for this review and summary. Use fictional drafts only."
+                          : "Send deadline excerpts and IDs to OpenAI for this run."}
                       </label>
                     )}
                   </div>
                   <button
                     className="primary"
-                    disabled={assisted && !consent}
+                    disabled={external && !consent}
                     type="submit"
                   >
                     {busy ? (
@@ -517,6 +604,18 @@ function App() {
                 </div>
               </fieldset>
             </form>
+            {builder && (
+              <RequestBuilder
+                initial={lines}
+                close={() => openBuilder(false)}
+                apply={(text) => {
+                  edit(text);
+                  allow(false);
+                  openBuilder(false);
+                  warn("");
+                }}
+              />
+            )}
           </>
         ) : history ? (
           <>
@@ -589,6 +688,7 @@ function App() {
         ) : report && page === "report/" + report.id ? (
           <Results
             key={report.id}
+            health={health}
             report={report}
             save={show}
             trash={() => confirm(report.id)}
@@ -601,7 +701,7 @@ function App() {
       <footer>
         <span>
           <ShieldCheck />
-          {assisted && start
+          {external && start
             ? "Excerpts shared only with permission"
             : "Reports stored locally · PDFs discarded after analysis"}
         </span>

@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { Assistant } from "./Assistant";
 import { diffWordsWithSpace } from "diff";
 import {
   CircleCheck,
@@ -24,6 +25,7 @@ import {
 import {
   api,
   type Report,
+  type Health,
   type Finding,
   type Edit,
   type Source,
@@ -102,6 +104,16 @@ function Evidence({ finding, report }: { finding: Finding; report: Report }) {
                     <span>{loc(s)}</span>
                     {s.heading}
                   </div>
+                  {report.discoveries
+                    .filter(
+                      (d) => d.topic === finding.topic && d.source_id === s.id,
+                    )
+                    .map((d) => (
+                      <div className="candidate" key={d.source_id}>
+                        <TriangleAlert size={15} />
+                        {d.signal} · Verify meaning
+                      </div>
+                    ))}
                   <blockquote>
                     {quote(
                       s.quote,
@@ -237,11 +249,13 @@ function ReviewBox({
 }
 export function Results({
   report: r,
+  health,
   save,
   trash,
   revise,
 }: {
   report: Report;
+  health?: Health;
   save: (r: Report) => void;
   trash: () => void;
   revise?: () => void;
@@ -329,6 +343,10 @@ export function Results({
         {date(r.created_at)} · {title(r.mode_used)}{" "}
         {r.mode_used !== r.mode_requested ? "fallback" : "mode"} ·{" "}
         {r.elapsed_ms} ms {r.model && " · " + r.model}
+        {r.semantic && r.mode_used !== "semantic" && " · MiniLM"}
+        {!!r.ai_passages &&
+          " · " + r.ai_passages + " passages checked by Gemini"}
+        {!!r.tokens && " · " + r.tokens + " tokens"}
       </div>
       {error && <p role="alert">{error}</p>}
       {r.warnings.map((w, i) => (
@@ -337,6 +355,17 @@ export function Results({
           {w}
         </div>
       ))}
+      <Assistant
+        report={r}
+        health={health}
+        inspect={(topic) => {
+          filter(3);
+          pick(topic);
+          requestAnimationFrame(() =>
+            panel.current?.scrollIntoView({ block: "start" }),
+          );
+        }}
+      />
       <div className="tabs" role="group" aria-label="Filter findings">
         {["Requested", "Unexpected", "Needs review", "All topics"].map(
           (text, i) => (
@@ -414,7 +443,11 @@ export function Results({
                   {row.finding.source_matched && (
                     <small>
                       <CircleCheck size={14} />
-                      Source matched
+                      {row.finding.v1.length && row.finding.v2.length
+                        ? "Sources matched"
+                        : row.finding.v1.length
+                          ? "Original matched"
+                          : "Revised matched"}
                     </small>
                   )}
                 </h3>

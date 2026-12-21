@@ -4,31 +4,33 @@
 
 **Did the revised contract include the edits you requested? What else changed?**
 
-Compare two searchable English PDFs against a checklist. If you asked for 30 days to pay and the supplier changed 15 to 25, ClauseTrace marks the edit **partial**, shows the five-day gap and links to both passages. It also flags changes outside the checklist.
+Compare two searchable English PDFs against a checklist. In the Willow example, payment moved from 15 to 25 calendar days after receipt. The reviewer asked for 30. ClauseTrace marks the request **partial**, shows the five-day gap and links to both passages. It also finds changes outside the checklist.
 
-Built with Python, FastAPI, SQLite, React and TypeScript. The default comparison runs locally without an API key.
+The Python and FastAPI backend works offline with SQLite. Optional MiniLM search finds reworded clauses on the device. With permission, Gemini drafts checklists, summarizes evidence and answers questions about a comparison.
 
-[Run locally](#run-locally) · [Follow a comparison through the code](docs/architecture.md) · [Evaluation](docs/evaluation.md) · [Sample contracts](examples/)
+[Run locally](#run-locally) · [Try Gemini](#try-gemini) · [Follow the code](docs/architecture.md) · [Evaluation](docs/evaluation.md) · [Examples](examples/)
 
-![Willow report with the requested 30 days and the actual change from 15 to 25](docs/images/willow.png)
+![Cedar comparison showing a Gemini summary, the reworded renewal and evidence from both PDFs](docs/images/cedar-gemini.png)
 
 ## Try it in 45 seconds
 
-1. Choose **Try Willow example** and **Compare drafts**. The app reads the two real example PDFs. One request is met, one is partial and one is missed.
-2. Open **Payment**. The original says 15 calendar days after receipt on page 1, section 2. The revised deadline is 25 on page 2, section 3. The requested 30 is still five days away.
-3. Open **Unexpected** to see the longer confidentiality period and higher liability cap. Choose **Edit requests**, change only the second target to 25 and compare again. Two requests now pass. Both other changes remain.
-4. Use the arrow beside the example button to try [Orchid](docs/images/orchid.png). The 30-day and 45-day notice clauses both appear. Choose **Defer**, add a note and **Save review**. **History** and **Export JSON** retain the evidence and decision.
+1. Choose **Try Willow example** and **Compare drafts**. One request is met, one is partial and one is missed.
+2. Open **Payment**. Read the original on page 1, section 2 and the revision on page 2, section 3. **Unexpected** shows a longer confidentiality period and a higher liability cap.
+3. Choose **Edit requests**, change the second target from 30 to 25 and compare again. Now two requests pass. The two other changes remain.
+4. Use the arrow beside the example button to load [Orchid](docs/images/orchid.png). The 30-day and 45-day notices conflict. **Defer**, add a note and **Save review**. Reopen it from **History** or **Export JSON**.
 
-The six topics are termination, payment, renewal, confidentiality, assignment and liability. Use fictional, short, numbered agreements. A human must check interpretations and anything outside these topics. This prototype provides no legal advice.
+The six topics are termination, payment, renewal, confidentiality, assignment and liability. This single-reviewer prototype is for short, fictional agreements. Always inspect the source text. Reports and notes stay in a local SQLite database.
 
 ## Run locally
 
-Use Python 3.12 and a recent Node.js with npm. The setup was tested on macOS with Python 3.12.13, Node 26.13.1 and npm 11.20.0. Installation needs package access. Once built, local analysis, fonts, examples and API documentation work offline.
+Use Python 3.12 and recent Node.js with npm. Tested on macOS arm64 with Python 3.12.13, Node 26.13.1 and npm 11.20.0. If you already have the source folder, open it in a terminal. Otherwise, clone the repository first.
 
 ~~~sh
 git clone https://github.com/medushyant/ClauseTrace.git
 cd ClauseTrace
 ~~~
+
+Run the commands for your platform from the directory containing this README.
 
 **macOS and Linux**
 
@@ -38,7 +40,7 @@ source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
 npm --prefix web ci --ignore-scripts
 npm --prefix web run build
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+python tools/serve.py
 ~~~
 
 **Windows PowerShell**
@@ -48,22 +50,43 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 npm.cmd --prefix web ci --ignore-scripts
 npm.cmd --prefix web run build
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+.\.venv\Scripts\python.exe tools/serve.py
 ~~~
 
-Open [the workspace](http://127.0.0.1:8000) or [interactive API docs](http://127.0.0.1:8000/docs). Press Ctrl+C to stop. On later runs, activate the environment and repeat only the server command. To develop the UI, also run `npm --prefix web run dev` on port 5173. Its proxy expects the API on 8000.
+Open [ClauseTrace](http://127.0.0.1:8000) or the [API docs](http://127.0.0.1:8000/docs). Press Ctrl+C to stop. On subsequent runs only the server command is needed. The local comparison, example PDFs, fonts and API docs work offline after setup. For UI development, start the API and run `npm --prefix web run dev` on port 5173.
 
-**Docker alternative** — Run `docker compose up --build` and use the same URL. The Compose service binds to loopback and stores history on the `history` volume. Stop with `docker compose down`. Windows and Docker instructions remain unverified.
+**Docker** — `docker compose up --build` binds to loopback and stores history on the `history` volume. The container supports Local and optional Gemini via the server environment. Stop with `docker compose down`. Docker and Windows remain unverified.
+
+## Try Gemini
+
+1. If a local server is already running, stop it with Ctrl+C. With the Python environment active, start `python tools/serve.py --prompt-key` and enter a [Gemini API key](https://ai.google.dev/gemini-api/docs/api-key) at the hidden prompt. Alternatively, set `GEMINI_API_KEY` in the server environment before starting. The default model is `gemini-3.1-flash-lite`. See [.env.example](.env.example) for optional settings. The Python server does not load a dotenv file.
+2. Open **More examples** beside Willow and choose **Cedar**. Optionally choose **Draft with Gemini** and enter “Delete the entire renewal clause and give us 30 calendar days to pay after receipt.” **Send note to Gemini** drafts two editable lines. Check them before **Use these edits**.
+3. Select **Gemini**, allow this comparison and choose **Compare drafts**. Inspect the summary links. Payment reaches 30 calendar days. The liability cap rises from INR 500,000 to INR 800,000 without a request. The original renewal language appears to have disappeared, but page 2, section 4 describes a further twelve months. That possibility requires human review.
+4. Choose **Ask these drafts** → **Is there a renewal provision?** → **Ask Gemini**. Inspect [the answer and sources](docs/images/ask-gemini.png). **Search locally** retrieves passages offline.
+
+Each external action requires permission. A note sends its text. A comparison sends selected text and structured findings. A question sends the question, retrieved excerpts and relevant findings. Short documents can fit in full. Use fictional data only. Questions without matching evidence stay local. Calls consume provider quota and may incur charges. A timeout or failed validation leaves local evidence available. The report shows the mode actually used.
+
+### Optional local embeddings
+
+Install the extra packages and fetch the pinned MiniLM assets once. Restart the server afterward.
+
+~~~sh
+python -m pip install -c requirements.txt -r requirements-semantic.txt
+python tools/setup_minilm.py --download
+python tools/serve.py
+~~~
+
+The browser selects **MiniLM** when installed. It ranks passages on the CPU and flags possible reworded renewals. **Local** uses rules alone. Gemini also uses MiniLM when available. No model downloads run during a comparison. The older **OpenAI** deadline cross-check remains available with server-side `OPENAI_API_KEY`, `CLAUSE_MODEL` and explicit consent. Its HTTP protocol was tested with simulated responses only.
 
 ## Submit a comparison
 
-Use `curl.exe` in PowerShell or `curl` on macOS and Linux. Keep the less-than sign inside the quotes so curl reads the text file as a form field.
+Use `curl.exe` in PowerShell or `curl` on macOS and Linux. The default API mode is Local.
 
 ~~~sh
 curl -F "original=@examples/D/v1.pdf" -F "revised=@examples/D/v2.pdf" -F "requests_text=<examples/D/requests.txt" http://127.0.0.1:8000/api/comparisons
 ~~~
 
-Selected fields from the second request in a local response follow.
+The second Willow request returns the following fields.
 
 ~~~json
 {
@@ -75,27 +98,13 @@ Selected fields from the second request in a local response follow.
 }
 ~~~
 
-An empty checklist runs **Comparison only**. Every nonempty line gets a result. Use one exact instruction per line. The limit is 40 lines, 500 characters per line, 8,000 total. Default file limits are 20 pages and 10 MiB per file. Both drafts together must fit within 180,000 extracted characters. Encrypted, damaged and unreadable uploads need a new searchable copy.
+An empty checklist runs **Comparison only**. Enter up to 40 lines, 500 characters per line and 8,000 total. Defaults allow 20 pages and 10 MiB per PDF, with 180,000 extracted characters across both drafts. Scans, encrypted PDFs and damaged files require a searchable copy.
 
 ## How it works
 
-[FastAPI](app/main.py) receives both files. [Extraction](app/extract.py) runs PyMuPDF in a separate process. [Comparison](app/compare.py) looks at every clause and compares [normalized facts](app/facts.py) before [request matching](app/requests.py). The server validates quotes against original spans, then [SQLite](app/storage.py) saves the report. [React](web/src/Results.tsx) displays the returned findings. A browser word diff highlights text and has no say in the verdict.
+[React](web/src/main.tsx) submits a multipart form to [FastAPI](app/main.py). [Extraction](app/extract.py) runs PyMuPDF in a subprocess. [Retrieval](app/retrieval.py) augments a full vocabulary scan. [Gemini](app/gemini.py) can suggest additional evidence. [Python rules](app/facts.py) compare normalized facts, then [assess each request](app/requests.py) and identify unrelated changes. A possible new match always goes to review. The server verifies source text and location before [SQLite](app/storage.py) saves the snapshot. The [report](web/src/Results.tsx) links back to both versions. Aster shows why matching the number alone fails when the day type or starting event changes.
 
-Three examples explain the design choices.
-
-| Example | What the reviewer sees | Why it works that way |
-| --- | --- | --- |
-| Willow | Changing the target from 30 to 25 changes the payment verdict. The other changes stay visible. | The comparison reads both drafts before it looks at the checklist. |
-| Aster | A deadline of 30 business days misses a request for 30 calendar days. | The engine checks the unit and the event that starts the clock as well as the number. |
-| Orchid | The same draft gives both 30 and 45 days of notice. The report shows both passages and asks for review. | Keeping every matching section exposes contradictions that a single search result could hide. |
-
-**Optional second extraction** uses the OpenAI Chat Completions API. Set `OPENAI_API_KEY` and `CLAUSE_MODEL` (e.g. `gpt-4.1-mini`) in the server environment, restart, select **Assisted** and give permission for that run. See [.env.example](.env.example) and [the data flow](docs/architecture.md). The only allowed base URL is `https://api.openai.com/v1`. A key alone never triggers a call. A disagreement can send a deadline to review. The model cannot approve an edit or choose between conflicting clauses. The integration was tested with simulated HTTP responses only.
-
-## Verify
-
-[GitHub Actions](.github/workflows/ci.yml) runs the checks on Ubuntu with Python 3.12 and Node.js 24, including Chromium at desktop and mobile widths.
-
-In an activated development environment from the repository root, run the following commands. The first one includes linting, type checks, the production build, tests, two real server starts, scoring and a literal comparison baseline.
+## Verification
 
 ~~~sh
 python tools/check.py
@@ -103,11 +112,13 @@ python -m playwright install chromium
 python tools/browser.py
 ~~~
 
-The local run passed **48 tests**. On five visible fictional pairs, the engine matched **30/30** topic statuses, **11/11** request labels, **5/5** unexpected-topic sets and **43/43** expected passages. All 43 returned passages matched. Literal body comparison matched **26/30** topic statuses. These are development regression checks. They cannot estimate performance on unseen contracts. See [evaluation](docs/evaluation.md) and [maintenance](docs/maintenance.md).
+The local run passed **109 tests**, the production build, restart and browser checks. Local and MiniLM each matched **30/30** topic statuses, **11/11** request labels, **5/5** sets of unexpected topics and **43/43** source passages on five visible fictional pairs. Literal comparison matched 26/30 statuses.
+
+On a separate development exercise, rules flagged 7 of 10 reworded renewals for review. Adding MiniLM raised that to 10 and flagged 1 of 8 controls. Live Gemini was exercised separately in Chrome using Cedar. These checks measure known cases. See [evaluation and reproduction commands](docs/evaluation.md) for the failures and limits.
 
 ## Data and scope
 
-- One local reviewer, no accounts. Never expose the server to the public. SQLite stores names, fingerprints, passages including unmatched text, requests, findings and notes in `data/clausetrace.sqlite3`, in plain text. Together the passages can reproduce much of a draft. The backend discards uploaded PDFs after processing. The current tab keeps selected files for edits until reset or reload.
-- Delete an individual report in **History**. To clear an entire local test database, stop the server and follow [the cleanup steps](docs/maintenance.md). Exported copies remain separate.
-- No OCR, calendar arithmetic, model downloads, web search or exhaustive legal interpretation. Complex exceptions, tables, unfamiliar wording and missing vocabulary can lead to missed or mistaken findings. Check unmatched passages and both source drafts.
-- The five fictional pairs and their scoring key were supplied as development fixtures. The app has no dependency on the key. Codex assisted with implementation, tests, visual checks and documentation. See [dependencies and research](docs/references.md) for attribution and distribution considerations.
+- Run on loopback. There are no accounts. SQLite keeps names, fingerprints, extracted passages including unmatched text, requests, findings, summaries and notes in plain text in `data/clausetrace.sqlite3`. The passages can reveal most of a draft. Uploaded PDFs are discarded after processing. The current tab keeps selected files until reset or reload.
+- Delete a report in **History**. Exported copies remain separate. See [maintenance](docs/maintenance.md) for test database cleanup, model setup and troubleshooting.
+- No OCR or legal advice. An exact citation can support an incorrect interpretation. Unfamiliar wording, complex exceptions and tables can defeat retrieval. Inspect unmatched passages before trusting a deletion. A next step is independent evaluation on permission-cleared examples.
+- Five supplied fictional pairs and a separate scoring key support regression testing. Cedar is an additional input-only example. The app never loads the key. Codex assisted with implementation, testing, visual checks and documentation. See [dependencies and references](docs/references.md).

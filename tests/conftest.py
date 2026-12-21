@@ -42,6 +42,9 @@ def post(client, pair, text="", names=("New Vendor.pdf", "Redraft 03.pdf"), **op
 
 @pytest.fixture(autouse=True)
 def offline(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("CLAUSE_MINILM_DIR", raising=False)
+    monkeypatch.delenv("CLAUSE_GEMINI_MODEL", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("CLAUSE_BASE_URL", raising=False)
     monkeypatch.delenv("CLAUSE_MAX_MIB", raising=False)

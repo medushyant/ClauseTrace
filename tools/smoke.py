@@ -15,21 +15,24 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @contextmanager
-def server(db):
+def server(db, *, live=False, saved=False):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     env = dict(os.environ, CLAUSE_DB=str(db), OPENAI_API_KEY="")
+    if not live:
+        env.update(GEMINI_API_KEY="", CLAUSE_MINILM_DIR="")
+    entry = (
+        ["tools/serve.py"] if live else ["-m", "uvicorn", "app.main:app", "--log-level", "error"]
+    )
+    if live and saved:
+        entry.append("--saved-key")
     process = subprocess.Popen(
         [
             sys.executable,
-            "-m",
-            "uvicorn",
-            "app.main:app",
+            *entry,
             "--port",
             str(port),
-            "--log-level",
-            "error",
         ],
         cwd=ROOT,
         env=env,

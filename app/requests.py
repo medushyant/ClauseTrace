@@ -56,7 +56,8 @@ def parse_line(i, line, findings):
     if t == "payment" and target.party == "customer":
         target.party = None
     if t == "renewal" and re.search(
-        "disable|stop|remove automatic|no automatic|not renew|eliminate automatic", text
+        r"disable|stop|remove automatic|no automatic|not renew|eliminate automatic|prohibit automatic|automatic renewal (?:is )?not (?:permitted|allowed)",
+        text,
     ):
         row.operation = "disable"
         target.rule = (
@@ -67,6 +68,10 @@ def parse_line(i, line, findings):
         if not target:
             return row
     elif t == "liability":
+        if re.search(r"per claim|each claim", text):
+            target.scope = "per claim"
+        elif re.search(r"aggregate|total", text):
+            target.scope = "aggregate"
         if amount(text):
             target.quantity, target.currency = amount(text)
             target.rule = "capped"
@@ -131,8 +136,10 @@ def judge(r, f):
                 f"The clause is still present in the revised draft ({describe(b)}).",
             )
         return "implemented", "All pages checked. " + (
-            "The clause was removed." if a else "The clause was already absent."
-        )
+            "No matching clause was found in the revision."
+            if a
+            else "No matching clause was found in either draft."
+        ) + " Verify possible rewording before relying on this result."
     if r.operation == "preserve":
         return (
             ("implemented", "The supported terms are unchanged.")
@@ -177,6 +184,13 @@ def judge(r, f):
                 "partial",
                 f"The draft moved from {a.quantity} to {describe(b)}, {distance} {direction} the requested {q}.",
             )
+    differing = [k for k, v in wanted.fields().items() if getattr(b, k) != v]
+    if differing and describe(b) == describe(wanted):
+        key = differing[0]
+        return "not_implemented", (
+            f"The {key.replace('_', ' ')} differs. Requested {getattr(wanted, key)}, "
+            f"found {getattr(b, key)}."
+        )
     return (
         "not_implemented",
         f"The revised draft specifies {describe(b)}. The request calls for {describe(wanted)}.",

@@ -1,7 +1,9 @@
-"""The only outbound call in the product. Cross-check extracted deadline facts."""
+"""Server configuration and optional OpenAI deadline cross-checks."""
 
 import json
 import os
+import re
+from pathlib import Path
 from typing import Literal
 
 import httpx
@@ -18,6 +20,14 @@ class Config:
         self.key = os.getenv("OPENAI_API_KEY", "").strip()
         self.model = os.getenv("CLAUSE_MODEL", "").strip()
         self.base = os.getenv("CLAUSE_BASE_URL", BASE).rstrip("/")
+        self.google_key = os.getenv("GEMINI_API_KEY", "").strip()
+        self.google_model = os.getenv("CLAUSE_GEMINI_MODEL", "gemini-3.1-flash-lite").strip()
+        directory = os.getenv("CLAUSE_MINILM_DIR", "")
+        self.minilm = Path(directory).expanduser() if directory else None
+
+    @property
+    def google_ready(self):
+        return bool(self.google_key and re.fullmatch(r"gemini-[a-z0-9.-]{1,60}", self.google_model))
 
     @property
     def ready(self):

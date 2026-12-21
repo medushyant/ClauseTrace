@@ -10,7 +10,18 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def run(*args):
     print("+", *args, flush=True)
-    subprocess.run(args, check=True, cwd=ROOT, env=dict(os.environ, OPENAI_API_KEY=""))
+    subprocess.run(
+        args,
+        check=True,
+        cwd=ROOT,
+        env=dict(
+            os.environ,
+            OPENAI_API_KEY="",
+            GEMINI_API_KEY="",
+            GOOGLE_API_KEY="",
+            CLAUSE_MINILM_DIR="",
+        ),
+    )
 
 
 def python(*args):

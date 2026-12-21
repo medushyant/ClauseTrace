@@ -13,18 +13,34 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from . import gemini, retrieval
 from .pipeline import analyze
 from .provider import Config
-from .schemas import BaseModel, Decision, Mode, Problem, Recent, Report
+from .schemas import (
+    Answer,
+    BaseModel,
+    Decision,
+    DraftRequest,
+    Mode,
+    Problem,
+    Question,
+    Recent,
+    Report,
+    Suggestions,
+)
 from .storage import Store
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = dict(A="Juniper", B="Cobalt", C="Orchid", D="Willow", E="Aster")
+EXAMPLES = {**SAMPLES, "F": "Cedar"}
 
 
 class Health(BaseModel):
     local: bool
     assisted: bool
+    gemini: bool
+    semantic: bool
+    gemini_model: str | None
     max_bytes: int
     max_pages: int
 
@@ -73,7 +89,7 @@ def create_app(db_path=None, config=None, transport=None):
         yield
 
     api = FastAPI(
-        title="ClauseTrace", version="1.0", lifespan=lifespan, docs_url=None, redoc_url=None
+        title="ClauseTrace", version="2.0", lifespan=lifespan, docs_url=None, redoc_url=None
     )
 
     @api.get("/docs", include_in_schema=False)
@@ -165,29 +181,37 @@ def create_app(db_path=None, config=None, transport=None):
     @api.get("/api/health")
     def health() -> Health:
         store.recent(1)
-        return Health(local=True, assisted=config.ready, max_bytes=limit, max_pages=pages)
+        return Health(
+            local=True,
+            assisted=config.ready,
+            gemini=config.google_ready,
+            gemini_model=config.google_model if config.google_ready else None,
+            semantic=retrieval.available(config),
+            max_bytes=limit,
+            max_pages=pages,
+        )
 
     @api.get("/api/examples")
-    def examples() -> list[Example]:
+    def examples(extended: bool = False) -> list[Example]:
         return [
             Example(
                 id=k,
                 name=v,
                 requests_text=(ROOT / "examples" / k / "requests.txt").read_text(encoding="utf8"),
             )
-            for k, v in SAMPLES.items()
+            for k, v in (EXAMPLES if extended else SAMPLES).items()
         ]
 
     @api.get("/api/examples/{key}/{version}")
     def sample(key: str, version: str):
-        if key not in SAMPLES or version not in ("v1", "v2"):
+        if key not in EXAMPLES or version not in ("v1", "v2"):
             raise Problem(
                 "example", "Example not found.", "example", "Choose a listed example.", 404
             )
         return FileResponse(
             ROOT / "examples" / key / (version + ".pdf"),
             media_type="application/pdf",
-            filename=f"{SAMPLES[key]}-{version}.pdf",
+            filename=f"{EXAMPLES[key]}-{version}.pdf",
         )
 
     @api.post("/api/comparisons", status_code=201)
@@ -216,6 +240,23 @@ def create_app(db_path=None, config=None, transport=None):
     @api.get("/api/comparisons")
     def history(limit: int = Query(40, ge=1, le=100)) -> list[Recent]:
         return store.recent(limit)
+
+    @api.post("/api/requests/parse")
+    def draft(request: DraftRequest) -> Suggestions:
+        try:
+            return gemini.suggest(request, config, transport)
+        except gemini.AIError as error:
+            raise Problem(
+                "suggestions",
+                str(error),
+                "text",
+                "Keep your note or edit the requests manually.",
+                502,
+            ) from None
+
+    @api.post("/api/comparisons/{uid}/questions")
+    def ask(uid: str, question: Question) -> Answer:
+        return gemini.ask(store.read(uid), question, config, transport)
 
     @api.get("/api/comparisons/{uid}")
     def read(uid: str) -> Report:

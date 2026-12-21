@@ -51,6 +51,15 @@ def exercise(browser, url, width, shots):
     page.goto(url + "/docs", wait_until="networkidle")
     expect(page.locator(".swagger-ui .info")).to_contain_text("ClauseTrace")
     page.goto(url, wait_until="networkidle")
+    expect(page.locator(".brand")).to_have_text("ClauseTrace")
+    click("More examples")
+    examples = page.locator("#examples")
+    expect(examples.locator("button")).to_have_count(6)
+    expect(examples).to_contain_text("A renewal in different words")
+    bounds = examples.bounding_box()
+    assert bounds and 0 <= bounds["x"] <= width - bounds["width"] + 1
+    page.keyboard.press("Escape")
+    expect(examples).not_to_be_visible()
     snap("start")
     page.get_by_text("Try Willow example").focus()
     page.keyboard.press("Enter")
@@ -121,6 +130,28 @@ def exercise(browser, url, width, shots):
     page.locator("input[type=file]").last.set_input_files(ROOT / "examples/D/v2.pdf")
     click("Compare drafts")
     expect(page.locator(".headline")).to_contain_text("Comparison only")
+    click("New comparison")
+    click("More examples")
+    click("Cedar")
+    expect(page.locator(".filled")).to_have_count(2)
+    click("Compare drafts")
+    expect(page.locator(".reason")).to_contain_text("Possible reworded renewal")
+    expect(page.locator(".v2 blockquote")).to_contain_text("further twelve months")
+    click("Ask these drafts")
+    click("Is there a renewal provision?")
+    click("Search locally")
+    expect(page.locator(".references article").first).to_be_visible()
+    expect(page.locator(".references")).to_contain_text("Duration")
+    snap("cedar-local")
+    click("What changed without my asking?")
+    expect(page.locator(".reply")).not_to_be_visible()
+    click("Search locally")
+    expect(page.locator(".references")).to_contain_text("800,000")
+    expect(page.locator(".references")).not_to_contain_text("Duration")
+    page.get_by_label("Question about these drafts").fill("What is the weather?")
+    click("Search locally")
+    expect(page.locator(".reply")).to_contain_text("No matching passages")
+    expect(page.locator(".references article")).to_have_count(0)
     assert not problems, problems
     context.close()
     print(f"{width}px browser flow passed")
@@ -135,7 +166,13 @@ def run():
                 sock.bind(("127.0.0.1", 0))
                 port = sock.getsockname()[1]
             url = f"http://127.0.0.1:{port}"
-            env = dict(os.environ, CLAUSE_DB=f"{folder}/{width}.db", OPENAI_API_KEY="")
+            env = dict(
+                os.environ,
+                CLAUSE_DB=f"{folder}/{width}.db",
+                OPENAI_API_KEY="",
+                GEMINI_API_KEY="",
+                CLAUSE_MINILM_DIR="",
+            )
             server = subprocess.Popen(
                 [
                     sys.executable,

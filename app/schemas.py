@@ -16,7 +16,7 @@ class Topic(StrEnum):
     liability = "liability"
 
 
-Mode = Literal["local", "assisted"]
+Mode = Literal["local", "semantic", "gemini", "assisted"]
 Status = Literal["absent", "removed", "added", "changed", "unchanged", "needs_review"]
 Outcome = Literal["implemented", "not_implemented", "partial", "needs_review"]
 Side = Literal["v1", "v2"]
@@ -75,6 +75,8 @@ class Finding(BaseModel):
     before: Fact | None = None
     after: Fact | None = None
     source_matched: bool = False
+    # Only weak or newly discovered evidence. Never an authority to accept a request.
+    candidate_ids: list[str] = []
 
 
 class RequestResult(BaseModel):
@@ -132,6 +134,46 @@ class Check(BaseModel):
     result: Literal["agrees", "uncertain", "disagrees"]
 
 
+class Insight(BaseModel):
+    topic: Topic
+    text: str
+    source_ids: list[str]
+
+
+class Discovery(BaseModel):
+    source_id: str
+    topic: Topic
+    method: Literal["phrase", "minilm", "gemini"]
+    signal: str
+
+
+class Question(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, strict=True)
+    text: str = Field(min_length=2, max_length=500)
+    allow_external: bool = False
+    use_semantic: bool = False
+
+
+class DraftRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, strict=True)
+    text: str = Field(min_length=2, max_length=3000)
+    allow_external: bool = False
+
+
+class Suggestions(BaseModel):
+    edits: list[str]
+    clarifications: list[str]
+    model: str
+
+
+class Answer(BaseModel):
+    answer: str
+    sources: list[Source]
+    model: str | None = None
+    warning: str | None = None
+    semantic: bool = False
+
+
 class Report(Recent):
     documents: tuple[Document, Document]
     mode_requested: Mode
@@ -140,6 +182,10 @@ class Report(Recent):
     model: str | None = None
     tokens: int | None = None
     model_checks: list[Check] = []
+    discoveries: list[Discovery] = []
+    insights: list[Insight] = []
+    semantic: bool = False
+    ai_passages: int = 0
     warnings: list[str]
     findings: list[Finding]
     requests: list[RequestResult]

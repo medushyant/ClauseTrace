@@ -1,6 +1,9 @@
 export type Example = { id: string; name: string; requests_text: string };
 export type Health = {
   assisted: boolean;
+  gemini: boolean;
+  semantic: boolean;
+  gemini_model: string | null;
   max_pages: number;
   max_bytes: number;
 };
@@ -53,6 +56,16 @@ export type Review = {
   created_at: string;
 };
 export type Report = Recent & {
+  semantic: boolean;
+  ai_passages: number;
+  tokens: number | null;
+  insights: { topic: string; text: string; source_ids: string[] }[];
+  discoveries: {
+    topic: string;
+    source_id: string;
+    method: string;
+    signal: string;
+  }[];
   documents: {
     pages: number;
     passages: number;
@@ -111,5 +124,8 @@ export const date = (v: string) =>
     minute: "2-digit",
     year: "numeric",
   });
-export const title = (v: string) =>
-  v.charAt(0).toUpperCase() + v.slice(1).replaceAll("_", " ");
+export function title(v: string) {
+  if (v === "semantic") return "MiniLM";
+  if (v === "assisted") return "OpenAI";
+  return v.charAt(0).toUpperCase() + v.slice(1).replaceAll("_", " ");
+}

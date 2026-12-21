@@ -25,3 +25,8 @@ Owner/
 !examples/*/v2.pdf
 *.sqlite3*
 ClauseTrace-*.json
+*.key
+*.onnx
+models/
+*credentials*.json
+*.pem
