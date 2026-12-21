@@ -1,0 +1,2 @@
+Reduce termination notice to 30 calendar days.
+Set invoice payment to 30 calendar days after receipt.

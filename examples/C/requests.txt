@@ -1,0 +1,2 @@
+Change termination notice to 45 calendar days.
+Set payment to 15 business days after receipt.

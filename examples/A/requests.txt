@@ -1,0 +1,2 @@
+Set the notice period for termination without cause to 60 calendar days.
+Delete the entire renewal clause.

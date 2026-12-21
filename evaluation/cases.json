@@ -1,0 +1,121 @@
+[
+  {
+    "id": "A",
+    "client": "Juniper",
+    "title": "Implementation services",
+    "v1": [
+      ["termination", "Termination for convenience", "Either party may terminate for convenience on 30 calendar days of written notice."],
+      ["payment", "Invoice payment", "Invoices are due within 15 calendar days after receipt."],
+      ["renewal", "Renewal", "The term renews automatically for 12 months unless either party opts out."],
+      ["confidentiality", "Confidentiality", "Confidentiality obligations continue for 2 years after expiry."]
+    ],
+    "v2": [
+      ["payment", "Billing cycle", "The customer must pay each invoice within 15 calendar days of receiving it."],
+      ["assignment", "Transfer", "Neither party may assign this agreement without the other party's written consent."],
+      ["confidentiality", "Confidentiality", "Confidentiality obligations continue for 2 years after expiry."],
+      ["termination", "Ending the arrangement", "Either party may end the agreement without cause by giving 60 calendar days of written notice."]
+    ],
+    "changes": {"termination": "changed", "payment": "unchanged", "renewal": "removed", "confidentiality": "unchanged", "assignment": "added", "liability": "absent"},
+    "requests": [
+      {"topic": "termination", "text": "Set the notice period for termination without cause to 60 calendar days.", "outcome": "implemented"},
+      {"topic": "renewal", "text": "Delete the entire renewal clause.", "outcome": "implemented"}
+    ],
+    "unexpected": ["assignment"]
+  },
+  {
+    "id": "B",
+    "client": "Cobalt",
+    "title": "Data services",
+    "v1": [
+      ["renewal", "Term extension", "The agreement automatically renews for 6 months at a time."],
+      ["termination", "End of service", "Either party may end the agreement without cause on 20 business days of written notice."],
+      ["assignment", "Assignment", "Assignment requires prior written consent from the other party."],
+      ["payment", "Fees", "Invoices are payable within 30 calendar days of receipt."]
+    ],
+    "v2": [
+      ["termination", "Termination", "Either party may end the agreement without cause on 20 calendar days of written notice."],
+      ["payment", "Settlement", "Invoices are payable within 45 calendar days of receipt."],
+      ["renewal", "Term extension", "The agreement does not renew automatically. Both parties must agree in writing to extend it."],
+      ["assignment", "Transfer of rights", "Assignment requires prior written consent from the other party."]
+    ],
+    "changes": {"termination": "changed", "payment": "changed", "renewal": "changed", "confidentiality": "absent", "assignment": "unchanged", "liability": "absent"},
+    "requests": [
+      {"topic": "payment", "text": "Extend invoice payment to 45 calendar days after receipt.", "outcome": "implemented"},
+      {"topic": "renewal", "text": "Disable automatic renewal and require written agreement to extend.", "outcome": "implemented"}
+    ],
+    "unexpected": ["termination"]
+  },
+  {
+    "id": "C",
+    "client": "Orchid",
+    "title": "Support services",
+    "v1": [
+      ["termination", "Cancellation", "Either party may end the agreement without cause with 30 calendar days of written notice."],
+      ["payment", "Settlement", "Invoices are payable within 10 business days after receipt."],
+      ["confidentiality", "Confidential information", "The duty of confidentiality lasts for 18 months after expiry."],
+      ["renewal", "Extension", "Renewal requires written agreement from both parties."]
+    ],
+    "v2": [
+      ["termination", "Cancellation", "Either party may end the agreement without cause with 30 calendar days of written notice."],
+      ["payment", "Payment", "Payment is due within 10 business days of receiving an invoice."],
+      ["renewal", "Extension", "Renewal requires written agreement from both parties."],
+      ["termination", "General notice schedule", "For termination without cause, either party must give 45 calendar days of written notice."],
+      ["confidentiality", "Confidential information", "The duty of confidentiality lasts for 24 months after expiry."]
+    ],
+    "changes": {"termination": "needs_review", "payment": "unchanged", "renewal": "unchanged", "confidentiality": "changed", "assignment": "absent", "liability": "absent"},
+    "requests": [
+      {"topic": "termination", "text": "Change termination notice to 45 calendar days.", "outcome": "needs_review"},
+      {"topic": "payment", "text": "Set payment to 15 business days after receipt.", "outcome": "not_implemented"}
+    ],
+    "unexpected": ["confidentiality"]
+  },
+  {
+    "id": "D",
+    "client": "Willow",
+    "title": "Analytics services",
+    "v1": [
+      ["termination", "Termination for convenience", "Either party may terminate without cause on 90 calendar days of written notice."],
+      ["payment", "Invoice payment", "Invoices are due within 15 calendar days after receipt."],
+      ["renewal", "Renewal", "The term renews automatically for 12 months unless either party opts out."],
+      ["confidentiality", "Confidentiality", "Confidentiality obligations continue for 2 years after expiry."],
+      ["liability", "Liability cap", "The aggregate liability cap is INR 500,000."]
+    ],
+    "v2": [
+      ["confidentiality", "Confidentiality", "Confidentiality obligations continue for 5 years after expiry."],
+      ["renewal", "Renewal", "The term renews automatically for 12 months unless either party opts out."],
+      ["payment", "Invoice payment", "Invoices are due within 25 calendar days after receipt."],
+      ["termination", "Termination for convenience", "Either party may terminate without cause on 30 calendar days of written notice."],
+      ["liability", "Liability cap", "The aggregate liability cap is INR 2,000,000."]
+    ],
+    "changes": {"termination": "changed", "payment": "changed", "renewal": "unchanged", "confidentiality": "changed", "assignment": "absent", "liability": "changed"},
+    "requests": [
+      {"topic": "termination", "text": "Reduce termination notice to 30 calendar days.", "outcome": "implemented"},
+      {"topic": "payment", "text": "Extend the invoice deadline to 30 calendar days after receipt.", "outcome": "partial"},
+      {"topic": "renewal", "text": "Delete the entire renewal clause.", "outcome": "not_implemented"}
+    ],
+    "unexpected": ["confidentiality", "liability"]
+  },
+  {
+    "id": "E",
+    "client": "Aster",
+    "title": "Hosting services",
+    "v1": [
+      ["termination", "Ending the agreement", "Either party may end the agreement without cause on 60 calendar days of written notice."],
+      ["payment", "Billing", "Invoices are due within 15 calendar days after receipt."],
+      ["assignment", "Assignment", "Assignment requires prior written consent from the other party."],
+      ["liability", "Liability cap", "The aggregate liability cap is INR 5,00,000."]
+    ],
+    "v2": [
+      ["liability", "Liability cap", "The aggregate liability cap is INR 500,000."],
+      ["payment", "Billing", "Invoices are due within 30 calendar days after issue."],
+      ["termination", "Ending the agreement", "Either party may end the agreement without cause on 30 business days of written notice."],
+      ["assignment", "Assignment", "Assignment requires prior written consent from the other party."]
+    ],
+    "changes": {"termination": "changed", "payment": "changed", "renewal": "absent", "confidentiality": "absent", "assignment": "unchanged", "liability": "unchanged"},
+    "requests": [
+      {"topic": "termination", "text": "Reduce termination notice to 30 calendar days.", "outcome": "not_implemented"},
+      {"topic": "payment", "text": "Set invoice payment to 30 calendar days after receipt.", "outcome": "not_implemented"}
+    ],
+    "unexpected": ["termination", "payment"]
+  }
+]

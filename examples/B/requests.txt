@@ -1,0 +1,2 @@
+Extend invoice payment to 45 calendar days after receipt.
+Disable automatic renewal and require written agreement to extend.
