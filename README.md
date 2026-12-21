@@ -1,5 +1,7 @@
 # ClauseTrace
 
+[![Build, tests and browser checks](https://github.com/medushyant/ClauseTrace/actions/workflows/ci.yml/badge.svg)](https://github.com/medushyant/ClauseTrace/actions/workflows/ci.yml)
+
 **Did the revised contract include the edits you requested? What else changed?**
 
 Compare two searchable English PDFs against a checklist. If you asked for 30 days to pay and the supplier changed 15 to 25, ClauseTrace marks the edit **partial**, shows the five-day gap and links to both passages. It also flags changes outside the checklist.
@@ -51,7 +53,7 @@ npm.cmd --prefix web run build
 
 Open [the workspace](http://127.0.0.1:8000) or [interactive API docs](http://127.0.0.1:8000/docs). Press Ctrl+C to stop. On later runs, activate the environment and repeat only the server command. To develop the UI, also run `npm --prefix web run dev` on port 5173. Its proxy expects the API on 8000.
 
-**Docker alternative** — Run `docker compose up --build` and use the same URL. The Compose service binds to loopback and stores history on the `history` volume. Stop with `docker compose down`. Windows, Linux, hosted CI and Docker execution have not been verified on this Mac.
+**Docker alternative** — Run `docker compose up --build` and use the same URL. The Compose service binds to loopback and stores history on the `history` volume. Stop with `docker compose down`. Windows and Docker instructions remain unverified.
 
 ## Submit a comparison
 
@@ -79,9 +81,19 @@ An empty checklist runs **Comparison only**. Every nonempty line gets a result. 
 
 [FastAPI](app/main.py) receives both files. [Extraction](app/extract.py) runs PyMuPDF in a separate process. [Comparison](app/compare.py) looks at every clause and compares [normalized facts](app/facts.py) before [request matching](app/requests.py). The server validates quotes against original spans, then [SQLite](app/storage.py) saves the report. [React](web/src/Results.tsx) displays the returned findings. A browser word diff highlights text and has no say in the verdict.
 
+Three examples explain the design choices.
+
+| Example | What the reviewer sees | Why it works that way |
+| --- | --- | --- |
+| Willow | Changing the target from 30 to 25 changes the payment verdict. The other changes stay visible. | The comparison reads both drafts before it looks at the checklist. |
+| Aster | A deadline of 30 business days misses a request for 30 calendar days. | The engine checks the unit and the event that starts the clock as well as the number. |
+| Orchid | The same draft gives both 30 and 45 days of notice. The report shows both passages and asks for review. | Keeping every matching section exposes contradictions that a single search result could hide. |
+
 **Optional second extraction** uses the OpenAI Chat Completions API. Set `OPENAI_API_KEY` and `CLAUSE_MODEL` (e.g. `gpt-4.1-mini`) in the server environment, restart, select **Assisted** and give permission for that run. See [.env.example](.env.example) and [the data flow](docs/architecture.md). The only allowed base URL is `https://api.openai.com/v1`. A key alone never triggers a call. A disagreement can send a deadline to review. The model cannot approve an edit or choose between conflicting clauses. The integration was tested with simulated HTTP responses only.
 
 ## Verify
+
+[GitHub Actions](.github/workflows/ci.yml) runs the checks on Ubuntu with Python 3.12 and Node.js 24, including Chromium at desktop and mobile widths.
 
 In an activated development environment from the repository root, run the following commands. The first one includes linting, type checks, the production build, tests, two real server starts, scoring and a literal comparison baseline.
 
