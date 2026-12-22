@@ -13,6 +13,7 @@ from .facts import (
     topics,
     trigger,
 )
+from .rules import strictly_between
 from .schemas import Fact, RequestResult
 
 
@@ -174,7 +175,7 @@ def judge(r, f):
     if q is not None and a and a.quantity is not None and b.quantity is not None:
         same = all(getattr(a, k) == getattr(b, k) for k in Fact.model_fields if k != "quantity")
         comparable = all(getattr(b, k) == v for k, v in wanted.fields().items() if k != "quantity")
-        if same and comparable and min(a.quantity, q) < b.quantity < max(a.quantity, q):
+        if same and comparable and strictly_between(a.quantity, b.quantity, q):
             gap = abs(q - b.quantity)
             distance = (
                 f"{gap} {b.unit}{'s' if gap != 1 else ''}" if b.unit else f"{b.currency} {gap:,}"

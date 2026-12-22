@@ -186,6 +186,7 @@ class Report(Recent):
     insights: list[Insight] = []
     semantic: bool = False
     ai_passages: int = 0
+    ai_readings: int = 0
     warnings: list[str]
     findings: list[Finding]
     requests: list[RequestResult]

@@ -58,6 +58,7 @@ export type Review = {
 export type Report = Recent & {
   semantic: boolean;
   ai_passages: number;
+  ai_readings?: number;
   tokens: number | null;
   insights: { topic: string; text: string; source_ids: string[] }[];
   discoveries: {

@@ -57,6 +57,21 @@ Open [ClauseTrace](http://127.0.0.1:8000) or the [API docs](http://127.0.0.1:800
 
 **Docker** — `docker compose up --build` binds to loopback and stores history on the `history` volume. The container supports Local and optional Gemini via the server environment. Stop with `docker compose down`. Docker and Windows remain unverified.
 
+## Testing rule-guided Gemini
+
+[Policy](app/rules.py) · [Evidence checks](app/verification.py) · [Protocol and limits](docs/architecture.md#retrieval-and-gemini)
+
+Gemini independently reads deadlines before seeing the comparison result. Python checks the readings and sends conflicting findings to review. For summaries and questions Gemini selects topics with complete citations. Python supplies the displayed facts. Checklist proposals remain editable. The earlier screenshots and live results predate this protocol.
+
+Run the offline checks with the Python environment active.
+
+~~~sh
+python -m pytest -q tests/test_grounding.py tests/test_rule_verification.py
+python tools/check.py --browser
+~~~
+
+To test alongside another running instance, use a separate source folder, run the frontend build there and start `python tools/serve.py --port 8001 --prompt-key`. Open http://127.0.0.1:8001 and try Cedar. Check for a renewal review flag, a 30-day payment term and the unrequested liability change. Inspect the exported report for `ai_readings` and warnings. For the optional automated live test, see [evaluation](docs/evaluation.md#live-gemini-check). It uses Google quota.
+
 ## Try Gemini
 
 1. If a local server is already running, stop it with Ctrl+C. With the Python environment active, start `python tools/serve.py --prompt-key` and enter a [Gemini API key](https://ai.google.dev/gemini-api/docs/api-key) at the hidden prompt. Alternatively, set `GEMINI_API_KEY` in the server environment before starting. The default model is `gemini-3.1-flash-lite`. See [.env.example](.env.example) for optional settings. The Python server does not load a dotenv file.
