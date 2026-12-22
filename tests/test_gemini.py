@@ -87,7 +87,7 @@ def test_missing_configuration(client):
 def test_semantic_discovery_is_review_only_and_reload_is_offline(connected):
     c, calls, replies = connected
     original = pdf(["1. Renewal", "The contract renews automatically for 12 months."])
-    quote = "Inaction commits both sides to a further year."
+    quote = "Tacit assent obliges both sides for a further year."
     revised = pdf(["1. Services", "Help is available."], ["8.4 Duration", quote])
 
     def discover(d):
@@ -105,13 +105,12 @@ def test_semantic_discovery_is_review_only_and_reload_is_offline(connected):
         }
 
     def summarize(d):
-        assert d["comparison"]["renewal"]["status"] == "needs_review"
+        assert "Needs review" in d["options"]["renewal"]["text"]
         return {
-            "bullets": [
+            "selections": [
                 dict(
                     topic="renewal",
-                    text="Possible continuation. Needs review.",
-                    refs=[s["ref"] for s in d["passages"]],
+                    refs=d["options"]["renewal"]["refs"],
                 )
             ]
         }
@@ -170,7 +169,7 @@ def test_invalid_summary_preserves_comparison(connected):
         [
             {"matches": []},
             {
-                "bullets": [
+                "selections": [
                     dict(topic="payment", refs=["S1"], text="Invoices are due in 9999 days.")
                 ]
             },
@@ -207,10 +206,10 @@ def test_question_scoped_to_saved_evidence(connected):
     )
     replies.extend(
         [
-            {"answer": "Payment moved from 15 to 25 calendar days.", "refs": ["S1", "S2"]},
+            {"selections": [{"topic": "payment", "refs": ["S1", "S2"]}]},
             {"answer": "Pay in 999 days.", "refs": ["S1"]},
-            {"answer": "Wrong id", "refs": ["other-report"]},
-            {"answer": "", "refs": []},
+            {"selections": [{"topic": "payment", "refs": ["other-report"]}]},
+            {"selections": []},
         ]
     )
 
@@ -303,14 +302,13 @@ def test_summary_retains_independent_verified_bullets(connected):
 
     def digest(data):
         def cite(topic):
-            return [s["ref"] for s in data["passages"] if topic in s["topics"]]
+            return data["options"][topic]["refs"]
 
         return {
-            "bullets": [
-                dict(topic="renewal", text="Renewal is definitely removed.", refs=cite("renewal")),
+            "selections": [
+                dict(topic="renewal", refs=cite("renewal")[:1]),
                 dict(
                     topic="payment",
-                    text="Payment went from 15 calendar days in v1 to 30 calendar days in v2.",
                     refs=cite("payment"),
                 ),
             ]
@@ -320,8 +318,8 @@ def test_summary_retains_independent_verified_bullets(connected):
     r = post(c, *sample("F"), **CONSENT).json()
     assert len(r["insights"]) == 1
     assert (
-        r["insights"][0]["text"]
-        == "Payment went from 15 calendar days in the original draft to 30 calendar days in the revised draft."
+        "Original draft — 15 calendar days after receipt. Revised draft — 30 calendar days after receipt."
+        in r["insights"][0]["text"]
     )
     assert "renewal" in r["warnings"][0]
 
@@ -382,7 +380,7 @@ def test_checklist_preserves_topics_and_assignments(connected, note, edits):
 def test_unrelated_question_sends_no_excerpts(connected):
     c, calls, replies = connected
     r = post(c, *sample()).json()
-    replies.append({"answer": "", "refs": []})
+    replies.append({"selections": []})
     q = c.post(
         "/api/comparisons/" + r["id"] + "/questions",
         json={"text": "What is the weather?", "allow_external": True},
@@ -393,11 +391,12 @@ def test_unrelated_question_sends_no_excerpts(connected):
 def test_one_sided_answer_links_both_payment_drafts(connected):
     c, _, replies = connected
     r = post(c, *sample()).json()
-    replies.append({"answer": "Payment changed from 15 to 25 calendar days.", "refs": ["S1"]})
+    replies.append({"selections": [{"topic": "payment", "refs": ["S1"]}]})
     q = c.post(
         "/api/comparisons/" + r["id"] + "/questions",
         json={"text": "What changed in payment?", "allow_external": True},
     ).json()
+    assert not q["model"] and q["warning"]
     assert {s["version"] for s in q["sources"]} == {"v1", "v2"}
 
 

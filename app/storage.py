@@ -3,6 +3,7 @@
 import sqlite3
 from contextlib import closing, contextmanager
 
+from .rules import VERSION
 from .schemas import Problem, Recent, Report, Review
 
 
@@ -62,6 +63,11 @@ class Store:
             if not row:
                 raise missing()
             report = Report.model_validate_json(row[0])
+            if report.insights and report.pipeline_version != VERSION:
+                report.insights = []
+                report.warnings.append(
+                    "An older summary was hidden. Run a new comparison to check it with the current rules."
+                )
             if decision:
                 ids = (
                     [str(r.id) for r in report.requests]

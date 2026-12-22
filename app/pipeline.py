@@ -7,6 +7,7 @@ from . import gemini, provider, retrieval
 from .compare import compare, retrieve, unexpected, verify
 from .extract import extract
 from .requests import assess
+from .rules import VERSION
 from .schemas import Problem, Report, Summary, now
 
 
@@ -41,11 +42,15 @@ def analyze(files, names, lines, mode, consent, config, max_pages, transport=Non
     semantic = mode in ("semantic", "gemini") and retrieval.available(config)
     discoveries, scores = retrieval.expand(index, sources, config, semantic, warnings)
     used = "semantic" if scores else "local"
+    conflicts = set()
+    readings = 0
     scanned = 0
     incomplete = semantic and not scores
     if google:
         try:
-            scanned = gemini.discover(google, index, sources, discoveries, scores)
+            scanned, conflicts, readings, missing = gemini.discover(
+                google, index, sources, discoveries, scores
+            )
             used = "gemini"
             incomplete = scanned < len(sources)
             if incomplete:
@@ -59,7 +64,11 @@ def analyze(files, names, lines, mode, consent, config, max_pages, transport=Non
     findings = compare(index, docs)
     for f in findings:
         f.candidate_ids = [c.source_id for c in discoveries if c.topic == f.topic]
-        if f.candidate_ids:
+        if f.topic in conflicts:
+            f.status = "needs_review"
+            f.changed_fields = []
+            f.reason = "Independent deadline extraction disagreed with the local reading. Check the cited passages."
+        elif f.candidate_ids:
             f.status = "needs_review"
             f.changed_fields = []
             f.reason = f"Possible reworded {f.topic.value} clause. Compare the cited passages before deciding whether the term changed or disappeared."
@@ -85,6 +94,12 @@ def analyze(files, names, lines, mode, consent, config, max_pages, transport=Non
                 insights = gemini.digest(google, findings, requests, extra, warnings)
             except gemini.AIError as e:
                 warnings.append("Summary unavailable. " + str(e) + " " + gemini.FALLBACK)
+            if missing:
+                warnings.append(
+                    "Gemini omitted deadline readings for "
+                    + ", ".join(missing)
+                    + ". Verify these local findings."
+                )
         tokens = google.tokens or None
     if mode == "assisted":
         items = provider.candidates(findings)
@@ -140,7 +155,8 @@ def analyze(files, names, lines, mode, consent, config, max_pages, transport=Non
         model=model,
         tokens=tokens,
         model_checks=checks,
-        pipeline_version="2.0.0",
+        pipeline_version=VERSION,
+        ai_readings=readings,
         semantic=bool(scores),
         insights=insights,
         discoveries=discoveries,

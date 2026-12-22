@@ -323,7 +323,7 @@ export function Assistant({
             className="summary-toggle"
             onClick={() => expand(!open)}
           >
-            <Sparkles /> Gemini summary <ChevronDown />
+            <Sparkles /> Gemini summary · Local findings <ChevronDown />
           </button>
         ) : (
           <strong>

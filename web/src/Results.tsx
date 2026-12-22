@@ -346,6 +346,7 @@ export function Results({
         {r.semantic && r.mode_used !== "semantic" && " · MiniLM"}
         {!!r.ai_passages &&
           " · " + r.ai_passages + " passages checked by Gemini"}
+        {!!r.ai_readings && " · " + r.ai_readings + " deadline readings checked"}
         {!!r.tokens && " · " + r.tokens + " tokens"}
       </div>
       {error && <p role="alert">{error}</p>}

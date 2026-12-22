@@ -241,6 +241,13 @@ def possible_continuation(text):
         text,
     ):
         return False
+    if re.search(
+        r"\b(?:silence|inaction|failure to object)\b.{0,48}\b(?:binds?|commits?|obligates?)\b", text
+    ) and re.search(
+        r"\b(?:next|additional|another|further|successive)\b.{0,24}\b(?:months?|years?|term|period)\b",
+        text,
+    ):
+        return True
     # An objection or silence can be the only indication of an opt-out. Also
     # require an additional period so ordinary notice deadlines do not match.
     if (
